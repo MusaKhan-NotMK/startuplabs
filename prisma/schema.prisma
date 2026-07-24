@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String   // argon2 hash
+  orgUsers  OrgUser[]
+  chats     Chat[]   @relation("authorChats")
+  messages  Message[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Org {
+  id        String   @id @default(cuid())
+  name      String
+  users     OrgUser[]
+  chats     Chat[]
+  createdAt DateTime @default(now())
+}
+
+model OrgUser {
+  id     String @id @default(cuid())
+  org    Org    @relation(fields: [orgId], references: [id])
+  orgId  String
+  user   User   @relation(fields: [userId], references: [id])
+  userId String
+  role   String @default("member")
+}
+
+model ApiKey {
+  id        String   @id @default(cuid())
+  org       Org      @relation(fields: [orgId], references: [id])
+  orgId     String
+  keyHash   String
+  scopes    String
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+}
+
+model Chat {
+  id        String   @id @default(cuid())
+  org       Org?     @relation(fields: [orgId], references: [id])
+  orgId     String?
+  title     String?
+  author    User?    @relation("authorChats", fields: [authorId], references: [id])
+  authorId  String?
+  messages  Message[]
+  files     File[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  chat       Chat     @relation(fields: [chatId], references: [id])
+  chatId     String
+  sender     String   // 'user' | 'assistant' | provider-name
+  content    String   @db.Text
+  redacted   Boolean  @default(false)
+  tokens     Int?     
+  costUsd    Float?   
+  createdAt  DateTime @default(now())
+}
+
+model File {
+  id        String   @id @default(cuid())
+  chat      Chat?    @relation(fields: [chatId], references: [id])
+  chatId    String?
+  org       Org?     @relation(fields: [orgId], references: [id])
+  orgId     String?
+  filename  String
+  s3Key     String
+  mime      String
+  sha256    String
+  uploadedBy String?
+  createdAt DateTime @default(now())
+}
