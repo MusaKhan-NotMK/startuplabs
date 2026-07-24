@@ -1,29 +1,17 @@
-## OpenRouter integration
+### Gemini integration
 
-This scaffold includes a simple OpenRouter provider adapter and wiring to the `/api/chat/submit` endpoint.
+I added a minimal Gemini adapter at `src/server/providers/gemini.ts` and parallelized provider calls in `/api/chat/submit` so both OpenRouter and Gemini (when configured) are invoked concurrently.
 
 Environment variables
-- `OPENROUTER_API_KEY` (required to call OpenRouter in dev)
-- `OPENROUTER_API_URL` (optional) — defaults to `https://api.openrouter.ai/v1/chat/completions`
-- `OPENROUTER_MODEL` (optional) — defaults to `gpt-4o-mini` in the adapter
+- `GEMINI_API_KEY` (optional) — API key for Gemini-compatible endpoint
+- `GEMINI_API_URL` (optional) — defaults to a placeholder `https://api.gemini.example/v1/chat/completions`
+- `GEMINI_MODEL` (optional) — model name to request
 
-If you do not set `OPENROUTER_API_KEY`, the endpoint will fall back to mocked responses so the UI continues to work.
+If `GEMINI_API_KEY` is not present, the endpoint will still function using the existing OpenRouter adapter or mocked fallbacks.
 
-How to test locally
-1. Set the env var in your `.env` file:
-
-   OPENROUTER_API_KEY="sk-..."
-
-2. Install deps and run dev server:
-
-   npm install
-   npx prisma generate
-   npx prisma migrate dev --name init
-   DEV_SEED_PASSWORD="your-dev-pass" npx ts-node --esm prisma/seed.ts
-   npm run dev
-
-3. Open http://localhost:3000/chat and submit a question. When `OPENROUTER_API_KEY` is present, the scaffold will make a real request to OpenRouter and include the provider response in the returned JSON.
+How to test Gemini locally
+1. Set `GEMINI_API_KEY` (and optionally `GEMINI_API_URL`) in your `.env`.
+2. Restart dev server and call the chat endpoint via the UI at `/chat`.
 
 Notes
-- The adapter is intentionally minimal — it attempts to handle common OpenRouter response shapes but may need tweaks for different models or API versions.
-- Keep your API keys in environment variables and never commit them to source control.
+- The Gemini adapter is generic and may need tweaks depending on the actual Gemini API you plan to call (Vertex AI, Google Cloud, or other proxies). Adjust `GEMINI_API_URL` and request/response handling as needed.

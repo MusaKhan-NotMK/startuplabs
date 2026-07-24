@@ -1,13 +1,25 @@
 'use client'
-import { useState } from 'react'
+
+import { useState, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 
 export default function ChatPage() {
-  const [question, setQuestion] = useState('')
+  const { data: session } = useSession()
+  const searchParams = useSearchParams()
+  const initialQuery = searchParams.get('query') ?? ''
+
+  const [question, setQuestion] = useState(initialQuery)
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<any | null>(null)
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
+  useEffect(() => {
+    setQuestion(initialQuery)
+  }, [initialQuery])
+
+  async function submit(e?: React.FormEvent) {
+    if (e) e.preventDefault()
+    if (!question) return
     setLoading(true)
     setResult(null)
     try {
@@ -18,39 +30,92 @@ export default function ChatPage() {
       })
       const data = await res.json()
       setResult(data)
+    } catch (err) {
+      console.error(err)
     } finally {
       setLoading(false)
     }
   }
 
+  const hour = new Date().getHours()
+  const timeGreeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const name = (session?.user as any)?.name ?? (session?.user as any)?.email?.split('@')[0] ?? 'there'
+
   return (
-    <div>
-      <h2>Chat (demo)</h2>
-      <form onSubmit={submit}>
-        <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={4} style={{ width: '100%' }} />
-        <div style={{ marginTop: 8 }}>
-          <button type="submit" disabled={loading || !question}>
-            {loading ? 'Thinking…' : 'Send'}
-          </button>
-        </div>
-      </form>
+    <div className="chat-page">
+      <aside className="sidebar">
+        <button className="new-chat">+ New Chat</button>
+        <div className="history-placeholder">(Chat history will appear here)</div>
+      </aside>
 
-      {result && (
-        <div style={{ marginTop: 16 }}>
-          <h3>Synthesized</h3>
-          <pre style={{ background: '#111', color: '#eee', padding: 12 }}>{result.synthesized.text}</pre>
-
-          <h4>Model responses</h4>
-          {result.modelResponses.map((m: any) => (
-            <details key={m.provider}>
-              <summary>
-                {m.provider} — {m.latencyMs}ms — ${m.costUsd}
-              </summary>
-              <pre style={{ background: '#111', color: '#eee', padding: 12 }}>{m.text}</pre>
-            </details>
-          ))}
+      <main className="chat-main">
+        <div className="greeting">
+          <div>
+            <h2>{`${timeGreeting}, ${name}`}</h2>
+            <p className="muted">Ask anything — responses synthesize multiple models into one Best Answer.</p>
+          </div>
         </div>
-      )}
+
+        <form className="composer" onSubmit={submit}>
+          <div className="composer-left">
+            <button type="button" className="icon-btn" aria-label="upload">
+              📎
+            </button>
+            <button type="button" className="icon-btn" aria-label="voice">
+              🎤
+            </button>
+          </div>
+
+          <input
+            className="composer-input"
+            placeholder="Ask anything..."
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+
+          <div className="composer-right">
+            <button type="submit" className="primary" disabled={loading || !question}>
+              {loading ? 'Thinking…' : 'Send'}
+            </button>
+          </div>
+        </form>
+
+        {result && (
+          <section className="results">
+            <article className="best-answer">
+              <div className="best-header">
+                <h3>Best Answer</h3>
+                <div className="actions">
+                  <button className="action-btn">Copy</button>
+                  <button className="action-btn">Regenerate</button>
+                </div>
+              </div>
+
+              <div className="best-body">
+                <pre>{result.synthesized.text}</pre>
+              </div>
+            </article>
+
+            <div className="providers">
+              {result.modelResponses.map((m: any) => (
+                <details key={m.provider} className="provider-card">
+                  <summary>
+                    <strong>{m.provider}</strong>
+                    <span className="meta">{m.latencyMs}ms • {m.tokens ?? '-'} tokens</span>
+                  </summary>
+                  <div className="provider-body">
+                    <pre>{m.text}</pre>
+                    <div className="provider-actions">
+                      <button className="action-btn">Copy</button>
+                      <button className="action-btn">Regenerate</button>
+                    </div>
+                  </div>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
     </div>
   )
 }
