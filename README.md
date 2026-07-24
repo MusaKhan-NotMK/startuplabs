@@ -1,28 +1,29 @@
-# Startuplabs scaffold
+## OpenRouter integration
 
-This repository is a minimal scaffold for your Next.js + Prisma application with NextAuth (credentials provider) and a simple /api/chat/submit stub for multi-model orchestration.
+This scaffold includes a simple OpenRouter provider adapter and wiring to the `/api/chat/submit` endpoint.
 
-Features included:
-- Next.js (App Router) + TypeScript
-- Prisma schema + seed script
-- NextAuth configured with a Credentials provider using the Prisma user table
-- /pages/api/chat/submit API stub demonstrating how to call multi-model logic
-- Minimal UI: home + chat page + components
+Environment variables
+- `OPENROUTER_API_KEY` (required to call OpenRouter in dev)
+- `OPENROUTER_API_URL` (optional) — defaults to `https://api.openrouter.ai/v1/chat/completions`
+- `OPENROUTER_MODEL` (optional) — defaults to `gpt-4o-mini` in the adapter
 
-Getting started
-1. Copy .env.example to .env and edit DATABASE_URL and NEXTAUTH_SECRET.
-2. Install dependencies:
+If you do not set `OPENROUTER_API_KEY`, the endpoint will fall back to mocked responses so the UI continues to work.
+
+How to test locally
+1. Set the env var in your `.env` file:
+
+   OPENROUTER_API_KEY="sk-..."
+
+2. Install deps and run dev server:
+
    npm install
-3. Generate Prisma client and run migrations:
    npx prisma generate
    npx prisma migrate dev --name init
-4. Seed the database (ensure DATABASE_URL points to a dev database):
-   npx ts-node --esm prisma/seed.ts
-5. Run the dev server:
+   DEV_SEED_PASSWORD="your-dev-pass" npx ts-node --esm prisma/seed.ts
    npm run dev
 
-Notes for migration
-- This scaffold aims to match the standard tables (users, orgs, chats, messages, files) to ease migration from your current codebase.
-- I included a credentials-based NextAuth provider for local testing — replace with OAuth/SSO providers as you prefer later.
+3. Open http://localhost:3000/chat and submit a question. When `OPENROUTER_API_KEY` is present, the scaffold will make a real request to OpenRouter and include the provider response in the returned JSON.
 
-Regional note: I noted you're based in Pakistan; when you add billing/hosting later, consider region-specific gateways and currency choices.
+Notes
+- The adapter is intentionally minimal — it attempts to handle common OpenRouter response shapes but may need tweaks for different models or API versions.
+- Keep your API keys in environment variables and never commit them to source control.

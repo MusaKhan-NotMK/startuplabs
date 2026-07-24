@@ -2,9 +2,7 @@ import { getServerSession } from 'next-auth/next'
 import { authOptions } from '../auth/[...nextauth]'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { prisma } from '@/server/db'
-
-// This is a minimal stub that demonstrates how your frontend can POST a question
-// and receive a synthesized answer plus individual model responses.
+import { callOpenRouter } from '@/server/providers/openrouter'
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const session = await getServerSession(req, res, authOptions)
@@ -22,31 +20,43 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // TODO: enforce org/user scoping
   }
 
-  // Placeholder: Fan-out to multiple model providers in parallel here.
-  // Example providers: OpenRouter, Gemini, Groq, Mistral, Hugging Face
-  // For each provider call, capture: providerName, text, latencyMs, tokens, costUsd
+  const modelResponses: any[] = []
 
-  // For scaffold we return a mocked response structure so the frontend can render.
-
-  const modelResponses = [
-    {
-      provider: 'openrouter',
-      text: `Mocked OpenRouter response for: ${question}`,
-      latencyMs: 420,
-      tokens: 120,
-      costUsd: 0.003
-    },
-    {
-      provider: 'mistral',
-      text: `Mocked Mistral response for: ${question}`,
-      latencyMs: 300,
-      tokens: 110,
-      costUsd: 0.002
+  // If OpenRouter key configured, call it. Otherwise fall back to mocks.
+  if (process.env.OPENROUTER_API_KEY) {
+    try {
+      const or = await callOpenRouter(question)
+      modelResponses.push(or)
+    } catch (err: any) {
+      console.error('OpenRouter error:', err.message)
+      // continue to allow other providers or fallback
     }
-  ]
+  }
+
+  // You can add more provider calls here (parallelize if needed).
+
+  // Fallback mocked provider if none succeeded
+  if (modelResponses.length === 0) {
+    modelResponses.push(
+      {
+        provider: 'mock:openrouter',
+        text: `Mocked OpenRouter response for: ${question}`,
+        latencyMs: 420,
+        tokens: 120,
+        costUsd: 0.0
+      },
+      {
+        provider: 'mock:mistral',
+        text: `Mocked Mistral response for: ${question}`,
+        latencyMs: 300,
+        tokens: 110,
+        costUsd: 0.0
+      }
+    )
+  }
 
   const synthesized = {
-    text: `SYNTHESIZED ANSWER (mock) — combining best points:\n- From openrouter: ...\n- From mistral: ...\n\nOriginal question: ${question}`,
+    text: `SYNTHESIZED ANSWER (mock/OR-integrated) — combining best points:\n- From ${modelResponses.map((m) => m.provider).join(', ')}\n\nOriginal question: ${question}`,
     usedProviders: modelResponses.map((m) => m.provider)
   }
 
